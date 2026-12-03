@@ -23,7 +23,13 @@ class MerchantSession extends ChangeNotifier {
 
   StreamSubscription<AuthState>? _authSub;
 
-  bool get isAuthenticated => identity != null;
+  bool get scopeBlocked =>
+      identity != null &&
+      (identity!.role == 'admin' ||
+          identity!.metadata['is_super_admin'] == true ||
+          identity!.metadata['account_scope'] == 'superadmin');
+
+  bool get isAuthenticated => identity != null && !scopeBlocked;
 
   Future<void> _init() async {
     final prefs = await SharedPreferences.getInstance();

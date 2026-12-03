@@ -47,9 +47,88 @@ class RayvvinMerchantApp extends StatelessWidget {
       themeMode: session.themeMode,
       home: session.loading
           ? const _RayvvinBootSplash()
-          : (session.isAuthenticated
-              ? const MerchantHomeShell()
-              : const AuthGatewayScreen()),
+          : (session.scopeBlocked
+              ? _SuperAdminScopeGuardScreen(
+                  email: session.identity?.email ?? '',
+                  onSignOut: session.signOut,
+                )
+              : (session.isAuthenticated
+                  ? const MerchantHomeShell()
+                  : const AuthGatewayScreen())),
+    );
+  }
+}
+
+class _SuperAdminScopeGuardScreen extends StatelessWidget {
+  const _SuperAdminScopeGuardScreen({
+    required this.email,
+    required this.onSignOut,
+  });
+
+  final String email;
+  final Future<void> Function() onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: RayvvinColors.pine,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 420),
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.admin_panel_settings_outlined,
+                    size: 44,
+                    color: RayvvinColors.pine,
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Rayvvin HQ Superadmin Account',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: RayvvinColors.pine,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Signed in as $email (Superadmin HQ scope). The mobile Merchant app is strictly isolated to UK shop owners—please use Rayvvin HQ (admin.rayvvin.com) for superadmin governance.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      height: 1.45,
+                      color: Color(0xFF566B65),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => onSignOut(),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: RayvvinColors.pine,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      child: const Text('Sign Out & Switch to Merchant Account'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
