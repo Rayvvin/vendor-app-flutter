@@ -70,13 +70,11 @@ class _RayvvinSplashScreenState extends State<RayvvinSplashScreen>
         fit: StackFit.expand,
         children: [
           // Subtle sunlit photography texture layered softly beneath deep botanical pine
-          Opacity(
-            opacity: 0.14,
-            child: Image.asset(
-              'assets/images/hero_produce_spread.jpg',
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
+          Image.asset(
+            'assets/images/hero_produce_spread.jpg',
+            fit: BoxFit.cover,
+            opacity: const AlwaysStoppedAnimation<double>(0.14),
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
 
           // Rich botanical vignette + warm ambient terracotta corner highlight

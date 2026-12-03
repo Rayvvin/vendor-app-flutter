@@ -62,7 +62,7 @@ class RayvvinTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: RayvvinColors.lightCanvas,
       dividerColor: RayvvinColors.lightLine,
-      splashFactory: InkSparkle.splashFactory,
+      splashFactory: InkRipple.splashFactory,
       appBarTheme: const AppBarTheme(
         backgroundColor: RayvvinColors.lightCanvas,
         foregroundColor: RayvvinColors.pine,
@@ -176,7 +176,7 @@ class RayvvinTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: RayvvinColors.darkCanvas,
       dividerColor: RayvvinColors.darkLine,
-      splashFactory: InkSparkle.splashFactory,
+      splashFactory: InkRipple.splashFactory,
       appBarTheme: const AppBarTheme(
         backgroundColor: RayvvinColors.darkCanvas,
         foregroundColor: RayvvinColors.darkInk,
