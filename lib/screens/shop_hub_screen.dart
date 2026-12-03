@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/rayvvin_theme.dart';
 import '../core/uk_constants.dart';
 import '../services/rayvvin_api.dart';
@@ -18,109 +19,12 @@ class ShopHubScreen extends StatefulWidget {
 }
 
 class _ShopHubScreenState extends State<ShopHubScreen> {
-  bool _checkingHealth = false;
-  Map<String, dynamic>? _health;
-  String _currentApiUrl = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadApiUrl();
-  }
-
-  Future<void> _loadApiUrl() async {
-    final url = await RayvvinApi.instance.getMedusaBaseUrl();
-    if (mounted) setState(() => _currentApiUrl = url);
-  }
-
   void _toast(String msg, {bool error = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
         backgroundColor: error ? RayvvinColors.danger : RayvvinColors.pine,
-      ),
-    );
-  }
-
-  Future<void> _runHealthProbe() async {
-    setState(() => _checkingHealth = true);
-    try {
-      final res = await RayvvinApi.instance.checkBackendHealth();
-      if (!mounted) return;
-      setState(() {
-        _health = res;
-        _currentApiUrl = res['baseUrl']?.toString() ?? _currentApiUrl;
-      });
-    } finally {
-      if (mounted) setState(() => _checkingHealth = false);
-    }
-  }
-
-  void _openApiEndpointSheet() {
-    final ctrl = TextEditingController(text: _currentApiUrl);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          6,
-          20,
-          MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Rayvvin Backend API Endpoint',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Set your Medusa server URL for OTP, UK Bank verification, and live courier dispatch emails (use http://10.0.2.2:9000 on Android Emulator or your LAN/production URL on a physical phone).',
-              style: TextStyle(fontSize: 12.5, color: RayvvinColors.lightMutedInk),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: ctrl,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'Medusa Base URL',
-                hintText: 'https://api.rayvvin.com',
-                prefixIcon: Icon(Icons.link_rounded, size: 18),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () async {
-                    await RayvvinApi.instance.setMedusaBaseUrl('');
-                    await _loadApiUrl();
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _toast('Reset to default endpoint.');
-                    _runHealthProbe();
-                  },
-                  child: const Text('Reset Default'),
-                ),
-                const Spacer(),
-                FilledButton(
-                  onPressed: () async {
-                    await RayvvinApi.instance.setMedusaBaseUrl(ctrl.text);
-                    await _loadApiUrl();
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _toast('Backend URL saved.');
-                    _runHealthProbe();
-                  },
-                  child: const Text('Save & Test'),
-                ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -148,7 +52,7 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
             children: [
               const Text(
                 'Update Merchant Password',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 14),
               TextField(
@@ -156,26 +60,28 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
                 obscureText: true,
                 decoration: const InputDecoration(
                   labelText: 'New Password (min 6 chars)',
-                  prefixIcon: Icon(Icons.lock_outline, size: 18),
+                  prefixIcon: Icon(Icons.lock_outline_rounded, size: 19),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: confirmCtrl,
                 obscureText: true,
                 decoration: const InputDecoration(
                   labelText: 'Confirm New Password',
-                  prefixIcon: Icon(Icons.lock_outline, size: 18),
+                  prefixIcon: Icon(Icons.lock_outline_rounded, size: 19),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               FilledButton(
                 onPressed: busy
                     ? null
                     : () async {
                         if (passCtrl.text.length < 6) {
-                          _toast('Password must be at least 6 characters.',
-                              error: true);
+                          _toast(
+                            'Password must be at least 6 characters.',
+                            error: true,
+                          );
                           return;
                         }
                         if (passCtrl.text != confirmCtrl.text) {
@@ -188,7 +94,7 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
                             UserAttributes(password: passCtrl.text),
                           );
                           if (ctx.mounted) Navigator.pop(ctx);
-                          _toast('Password updated cleanly.');
+                          _toast('Password updated.');
                         } catch (e) {
                           _toast('Could not update password: $e', error: true);
                         } finally {
@@ -199,6 +105,55 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  void _openMerchantHelpSheet() {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Rayvvin UK Merchant Support',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Need help with UK courier dispatch, chilled packaging, GBP Faster Payments payouts, or FSA shop verification?',
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.45,
+                color: RayvvinColors.lightMutedInk,
+              ),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: () async {
+                final uri = Uri.parse(
+                  'mailto:${RayvvinConfig.supportEmail}?subject=Rayvvin%20UK%20Merchant%20Support',
+                );
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              },
+              icon: const Icon(Icons.mail_outline_rounded, size: 18),
+              label: const Text('Email Merchant Support'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final uri = Uri.parse(RayvvinConfig.storefrontUrl);
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              },
+              icon: const Icon(Icons.open_in_new_rounded, size: 18),
+              label: const Text('Visit Rayvvin UK Marketplace'),
+            ),
+          ],
         ),
       ),
     );
@@ -219,87 +174,172 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
     return RefreshIndicator(
       onRefresh: () => session.refreshIdentity(),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
         children: [
-          // UK Storefront Identity Banner Card
-          HairlineCard(
-            accentTopColor: RayvvinColors.pine,
-            child: Row(
+          // Editorial Storefront Identity Card
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? RayvvinColors.darkSurface
+                  : RayvvinColors.lightSurface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: isDark
+                    ? RayvvinColors.darkLine
+                    : RayvvinColors.lightLine,
+              ),
+              boxShadow: isDark
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: RayvvinColors.pine.withValues(alpha: 0.05),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SafeProduceImage(
-                  url: shop?.logoUrl,
-                  width: 58,
-                  height: 58,
-                  radius: 12,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                // Subtle storefront cover strip
+                SizedBox(
+                  height: 92,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
+                      if ((shop?.bannerUrl ?? '').isNotEmpty)
+                        SafeProduceImage(
+                          url: shop!.bannerUrl,
+                          width: double.infinity,
+                          height: 92,
+                          radius: 0,
+                        )
+                      else
+                        Image.asset(
+                          'assets/images/editorial_uk_grocer.jpg',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              Container(color: RayvvinColors.pine),
+                        ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              RayvvinColors.pine.withValues(alpha: 0.25),
+                              RayvvinColors.pine.withValues(alpha: 0.78),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 12,
+                        top: 12,
+                        child: StatusBadge(status: session.tradingStatus),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                  child: Row(
+                    children: [
+                      if ((shop?.logoUrl ?? '').isNotEmpty)
+                        SafeProduceImage(
+                          url: shop!.logoUrl,
+                          width: 54,
+                          height: 54,
+                          radius: 15,
+                        )
+                      else
+                        Container(
+                          width: 54,
+                          height: 54,
+                          decoration: BoxDecoration(
+                            color: RayvvinColors.pine,
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            id?.initials ?? 'RV',
+                            style: const TextStyle(
+                              color: RayvvinColors.mintBright,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
                               shop?.name ?? 'Your UK Shop',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 17,
+                                fontSize: 18,
                                 fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          StatusBadge(status: session.tradingStatus),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        specialtyLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: muted),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(Icons.location_on_outlined,
-                              size: 13.5, color: muted),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              shop?.locationLabel ?? 'United Kingdom',
+                            const SizedBox(height: 2),
+                            Text(
+                              specialtyLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? RayvvinColors.mintBright
-                                    : RayvvinColors.teal,
-                              ),
+                              style: TextStyle(fontSize: 12.5, color: muted),
                             ),
-                          ),
-                          if ((shop?.foodHygieneRating ?? '').isNotEmpty &&
-                              shop!.foodHygieneRating != 'na')
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: RayvvinColors.mint,
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Text(
-                                'FSA ${shop.foodHygieneRating}',
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: RayvvinColors.pine,
+                            const SizedBox(height: 5),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.location_on_outlined,
+                                  size: 14,
+                                  color: muted,
                                 ),
-                              ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    shop?.locationLabel ?? 'United Kingdom',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? RayvvinColors.mintBright
+                                          : RayvvinColors.teal,
+                                    ),
+                                  ),
+                                ),
+                                if ((shop?.foodHygieneRating ?? '').isNotEmpty &&
+                                    shop!.foodHygieneRating != 'na')
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: RayvvinColors.mint,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      'FSA ${shop.foodHygieneRating}',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: RayvvinColors.pine,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -307,11 +347,11 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 22),
 
           const SectionHeading(
             title: 'UK Shop Operations',
-            subtitle: 'Storefront profile, fulfilment rules, shoppers & promos',
+            subtitle: 'Storefront profile, fulfilment, shoppers & promos',
           ),
           const SizedBox(height: 10),
 
@@ -321,8 +361,8 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
               children: [
                 _HubTile(
                   icon: Icons.storefront_outlined,
-                  title: 'UK Shop Profile & Opening Hours',
-                  subtitle: 'Logo, banner, borough postcode, FSA rating & VAT',
+                  title: 'Shop Profile & Opening Hours',
+                  subtitle: 'Logo, cover banner, UK postcode, FSA rating & VAT',
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -333,9 +373,9 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
                 const Divider(height: 1),
                 _HubTile(
                   icon: Icons.local_shipping_outlined,
-                  title: 'UK Dispatch & Click-and-Collect Hub',
+                  title: 'UK Dispatch & Click-and-Collect',
                   subtitle:
-                      'Outgoing shipments, cold-chain courier & local van rules',
+                      'Outgoing shipments, chilled couriers & local van rules',
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -347,7 +387,7 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
                 _HubTile(
                   icon: Icons.people_outline_rounded,
                   title: 'UK Shoppers Directory',
-                  subtitle: 'Repeat diaspora buyers, lifetime £ spend & orders',
+                  subtitle: 'Repeat buyers, lifetime £ spend & order history',
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -359,7 +399,7 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
                 _HubTile(
                   icon: Icons.local_offer_outlined,
                   title: 'Store Promo Codes (£ / %)',
-                  subtitle: 'Create GBP voucher codes for your UK shoppers',
+                  subtitle: 'Create discount vouchers for your UK customers',
                   badge: session.activePromoCount > 0
                       ? '${session.activePromoCount} live'
                       : null,
@@ -373,11 +413,11 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
 
           const SectionHeading(
-            title: 'Account & Diagnostics',
-            subtitle: 'Appearance, password & live Rayvvin API connection',
+            title: 'Preferences & Account',
+            subtitle: 'Appearance, password & merchant help',
           ),
           const SizedBox(height: 10),
 
@@ -385,113 +425,55 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
-                SwitchListTile(
-                  secondary: Icon(
-                    isDark
-                        ? Icons.dark_mode_outlined
-                        : Icons.light_mode_outlined,
-                    color: RayvvinColors.teal,
+                SwitchListTile.adaptive(
+                  secondary: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? RayvvinColors.darkSubtle
+                          : RayvvinColors.mint,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      isDark
+                          ? Icons.dark_mode_outlined
+                          : Icons.light_mode_outlined,
+                      size: 20,
+                      color: isDark
+                          ? RayvvinColors.mintBright
+                          : RayvvinColors.pine,
+                    ),
                   ),
                   title: const Text(
-                    'Obsidian Pine Dark Theme',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    'Dark Appearance',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
-                    isDark
-                        ? 'Dark surface active'
-                        : 'Stoneware Linen light theme active',
+                    isDark ? 'Obsidian Pine active' : 'Warm Sunlit Linen active',
                     style: TextStyle(fontSize: 12, color: muted),
                   ),
                   value: isDark,
                   onChanged: (_) => session.toggleTheme(),
                 ),
                 const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.dns_outlined,
-                      color: RayvvinColors.teal),
-                  title: const Text(
-                    'Backend API Endpoint',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    _currentApiUrl.isEmpty
-                        ? RayvvinConfig.defaultMedusaBaseUrl
-                        : _currentApiUrl,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: muted),
-                  ),
-                  trailing: TextButton(
-                    onPressed: _openApiEndpointSheet,
-                    child: const Text('Configure'),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _health == null
-                            ? Text(
-                                'Tap "Test Connection" to verify Medusa API & Supabase latency.',
-                                style: TextStyle(fontSize: 11.5, color: muted),
-                              )
-                            : Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                children: [
-                                  StatusBadge(
-                                    status: _health!['apiOk'] == true
-                                        ? 'active'
-                                        : 'failed',
-                                    customLabel: _health!['apiOk'] == true
-                                        ? 'Medusa OK · ${_health!['apiMs']}ms'
-                                        : 'Medusa Offline',
-                                  ),
-                                  StatusBadge(
-                                    status: _health!['dbOk'] == true
-                                        ? 'active'
-                                        : 'failed',
-                                    customLabel: _health!['dbOk'] == true
-                                        ? 'DB OK · ${_health!['dbMs']}ms'
-                                        : 'DB Error',
-                                  ),
-                                ],
-                              ),
-                      ),
-                      OutlinedButton(
-                        onPressed: _checkingHealth ? null : _runHealthProbe,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 34),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
-                        child: Text(
-                          _checkingHealth ? 'Testing…' : 'Test Connection',
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                      ),
-                    ],
-                  ),
+                _HubTile(
+                  icon: Icons.lock_reset_outlined,
+                  title: 'Change Password',
+                  subtitle: id?.email ?? 'Merchant login security',
+                  onTap: _openChangePasswordSheet,
                 ),
                 const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.lock_reset_outlined,
-                      color: RayvvinColors.teal),
-                  title: const Text(
-                    'Change Password',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    id?.email ?? '',
-                    style: TextStyle(fontSize: 12, color: muted),
-                  ),
-                  trailing: Icon(Icons.chevron_right_rounded, color: muted),
-                  onTap: _openChangePasswordSheet,
+                _HubTile(
+                  icon: Icons.help_outline_rounded,
+                  title: 'Rayvvin Merchant Help',
+                  subtitle: 'UK courier, cold-chain & GBP settlement support',
+                  onTap: _openMerchantHelpSheet,
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
 
           OutlinedButton.icon(
             onPressed: () async {
@@ -524,11 +506,19 @@ class _ShopHubScreenState extends State<ShopHubScreen> {
             style: OutlinedButton.styleFrom(
               foregroundColor: RayvvinColors.danger,
               side: BorderSide(
-                color: RayvvinColors.danger.withValues(alpha: 0.45),
+                color: RayvvinColors.danger.withValues(alpha: 0.35),
               ),
+              minimumSize: const Size(double.infinity, 48),
             ),
             icon: const Icon(Icons.logout_rounded, size: 18),
             label: const Text('Sign Out'),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: Text(
+              'Rayvvin Merchant UK · Version 1.0',
+              style: TextStyle(fontSize: 11.5, color: muted),
+            ),
           ),
         ],
       ),
@@ -557,12 +547,13 @@ class _HubTile extends StatelessWidget {
     final muted = isDark ? RayvvinColors.darkMutedInk : RayvvinColors.lightMutedInk;
     return ListTile(
       onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       leading: Container(
-        width: 38,
-        height: 38,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
           color: isDark ? RayvvinColors.darkSubtle : RayvvinColors.mint,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(
           icon,

@@ -24,14 +24,13 @@ class RayvvinApi {
   RayvvinApi._();
   static final RayvvinApi instance = RayvvinApi._();
 
-  static const String _prefMedusaUrlKey = 'rayvvin_flutter_medusa_url';
   static const String _prefMedusaJwtKey = 'rayvvin_flutter_medusa_jwt';
 
   final Dio _dio = Dio(
     BaseOptions(
-      connectTimeout: const Duration(seconds: 8),
-      receiveTimeout: const Duration(seconds: 12),
-      sendTimeout: const Duration(seconds: 10),
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 15),
+      sendTimeout: const Duration(seconds: 12),
       validateStatus: (_) => true,
     ),
   );
@@ -41,22 +40,7 @@ class RayvvinApi {
   SupabaseClient get sb => Supabase.instance.client;
 
   Future<String> getMedusaBaseUrl() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(_prefMedusaUrlKey)?.trim();
-    if (saved != null && saved.isNotEmpty) {
-      return saved.replaceAll(RegExp(r'/+$'), '');
-    }
-    return RayvvinConfig.defaultMedusaBaseUrl;
-  }
-
-  Future<void> setMedusaBaseUrl(String url) async {
-    final prefs = await SharedPreferences.getInstance();
-    final clean = url.trim().replaceAll(RegExp(r'/+$'), '');
-    if (clean.isEmpty) {
-      await prefs.remove(_prefMedusaUrlKey);
-    } else {
-      await prefs.setString(_prefMedusaUrlKey, clean);
-    }
+    return RayvvinConfig.defaultMedusaBaseUrl.replaceAll(RegExp(r'/+$'), '');
   }
 
   Future<void> clearMedusaJwt() async {
@@ -111,11 +95,11 @@ class RayvvinApi {
         data: response.data,
         error: errMsg,
       );
-    } catch (e) {
-      return ApiCallResult(
+    } catch (_) {
+      return const ApiCallResult(
         ok: false,
         statusCode: 0,
-        error: 'Cannot reach Rayvvin API at $baseUrl',
+        error: 'Unable to connect right now. Check your internet connection and try again.',
       );
     }
   }
@@ -744,7 +728,51 @@ class RayvvinApi {
     await ensureStorefrontBindings(prodId, storeId);
   }
 
-  /* ── Orders & UK Courier Dispatch ────────────────────────────────────── */
+  /* ── Orders & UK Courier Dispatch (with PayHelp & Crypto valuation) ──── */
+  int _extractMetaAmountPence(Map<String, dynamic> meta) {
+    final directMinor = meta['amount_pence'] ?? meta['total_minor'] ?? meta['amount_minor'];
+    if (directMinor is num && directMinor > 0) return directMinor.round();
+
+    for (final k in ['amount_gbp', 'total_gbp', 'gbp_amount', 'amount_usd', 'total', 'amount']) {
+      final raw = meta[k];
+      final numVal = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+      if (numVal != null && numVal > 0) {
+        // Distinguish major (£42.50) vs minor if clearly already in major pounds
+        return (numVal * 100).round();
+      }
+    }
+    return 0;
+  }
+
+  String? _resolveRailLabel(String? providerId, Map<String, dynamic> meta) {
+    final p = (providerId ?? '').toLowerCase();
+    final method = extractSafeString(
+      meta['payment_method'] ?? meta['payment_rail'] ?? meta['provider'] ?? meta['gateway'],
+    ).toLowerCase();
+    final coin = extractSafeString(meta['crypto_currency'] ?? meta['coin'] ?? meta['currency2']).toUpperCase();
+    if (p.contains('coinpayments') ||
+        p.contains('crypto') ||
+        method.contains('crypto') ||
+        method.contains('coinpayments') ||
+        extractSafeString(meta['tx_hash']).isNotEmpty ||
+        extractSafeString(meta['deposit_address']).isNotEmpty) {
+      return coin.isNotEmpty ? 'Crypto · $coin' : 'Crypto';
+    }
+    if (p.contains('payhelp') || method.contains('payhelp')) {
+      return 'PayHelp';
+    }
+    if (p.contains('stripe') || method.contains('stripe') || method.contains('card')) {
+      return 'Card';
+    }
+    if (p.contains('paypal') || method.contains('paypal')) {
+      return 'PayPal';
+    }
+    if (p.contains('paystack') || method.contains('paystack')) {
+      return 'Paystack';
+    }
+    return null;
+  }
+
   Future<List<OrderRecord>> fetchShopOrders(String storeId) async {
     final rows = await sb
         .from('order')
@@ -757,6 +785,12 @@ class RayvvinApi {
     if (orders.isEmpty) return orders;
 
     final oIds = orders.map((o) => o.id).toList();
+    final cartIds = orders
+        .map((o) => o.cartId)
+        .whereType<String>()
+        .where((c) => c.isNotEmpty)
+        .toSet()
+        .toList();
     final addrIds = orders
         .map((o) => o.shippingAddressId)
         .whereType<String>()
@@ -765,17 +799,65 @@ class RayvvinApi {
 
     final liRows = await sb
         .from('line_item')
-        .select('order_id, unit_price, quantity')
+        .select('order_id, cart_id, unit_price, quantity')
         .inFilter('order_id', oIds);
 
     final sums = <String, List<int>>{};
     for (final li in liRows) {
-      final oid = li['order_id'].toString();
+      final oid = li['order_id']?.toString();
+      if (oid == null || oid.isEmpty) continue;
       final price = (li['unit_price'] as num?)?.toInt() ?? 0;
       final qty = (li['quantity'] as num?)?.toInt() ?? 1;
       final prev = sums[oid] ?? [0, 0];
       sums[oid] = [prev[0] + price * qty, prev[1] + qty];
     }
+
+    // Fallback: line_items linked only by cart_id (common in PayHelp / Crypto checkouts)
+    final cartSums = <String, List<int>>{};
+    if (cartIds.isNotEmpty) {
+      try {
+        final cliRows = await sb
+            .from('line_item')
+            .select('cart_id, unit_price, quantity')
+            .inFilter('cart_id', cartIds);
+        for (final li in cliRows) {
+          final cid = li['cart_id']?.toString();
+          if (cid == null || cid.isEmpty) continue;
+          final price = (li['unit_price'] as num?)?.toInt() ?? 0;
+          final qty = (li['quantity'] as num?)?.toInt() ?? 1;
+          final prev = cartSums[cid] ?? [0, 0];
+          cartSums[cid] = [prev[0] + price * qty, prev[1] + qty];
+        }
+      } catch (_) {}
+    }
+
+    // Query payment table for real captured amounts & provider rails (PayHelp / CoinPayments / Stripe)
+    final payByOrder = <String, Map<String, dynamic>>{};
+    final payByCart = <String, Map<String, dynamic>>{};
+    try {
+      final pRows = await sb
+          .from('payment')
+          .select('order_id, cart_id, amount, currency_code, provider_id, data, captured_at')
+          .inFilter('order_id', oIds);
+      for (final p in pRows) {
+        final oid = p['order_id']?.toString();
+        if (oid != null && oid.isNotEmpty) {
+          payByOrder[oid] = p;
+        }
+      }
+      if (cartIds.isNotEmpty) {
+        final cpRows = await sb
+            .from('payment')
+            .select('order_id, cart_id, amount, currency_code, provider_id, data, captured_at')
+            .inFilter('cart_id', cartIds);
+        for (final p in cpRows) {
+          final cid = p['cart_id']?.toString();
+          if (cid != null && cid.isNotEmpty) {
+            payByCart[cid] = p;
+          }
+        }
+      }
+    } catch (_) {}
 
     final addrMap = <String, Map<String, dynamic>>{};
     if (addrIds.isNotEmpty) {
@@ -789,9 +871,26 @@ class RayvvinApi {
     }
 
     for (final o in orders) {
-      final s = sums[o.id];
-      o.totalPence = s?[0] ?? 0;
-      o.itemsCount = s?[1] ?? 0;
+      final s = sums[o.id] ?? (o.cartId != null ? cartSums[o.cartId!] : null);
+      final pay = payByOrder[o.id] ?? (o.cartId != null ? payByCart[o.cartId!] : null);
+      final payAmt = (pay?['amount'] as num?)?.toInt() ?? 0;
+      final payData = pay?['data'] is Map
+          ? Map<String, dynamic>.from(pay!['data'] as Map)
+          : <String, dynamic>{};
+      final combinedMeta = <String, dynamic>{...payData, ...o.metadata};
+      final metaAmt = _extractMetaAmountPence(combinedMeta);
+
+      int resolvedTotal = s?[0] ?? 0;
+      if (resolvedTotal <= 0 && payAmt > 0) resolvedTotal = payAmt;
+      if (resolvedTotal <= 0 && metaAmt > 0) resolvedTotal = metaAmt;
+
+      o.totalPence = resolvedTotal;
+      o.itemsCount = (s?[1] ?? 0) > 0 ? s![1] : (resolvedTotal > 0 ? 1 : 0);
+      o.paymentRailLabel = _resolveRailLabel(pay?['provider_id']?.toString(), combinedMeta);
+      if (pay?['captured_at'] != null && o.paymentStatus == 'awaiting') {
+        o.paymentStatus = 'captured';
+      }
+
       final a = o.shippingAddressId != null ? addrMap[o.shippingAddressId!] : null;
       o.shippingCity = a?['city']?.toString();
       o.shippingPostcode = a?['postal_code']?.toString();
@@ -804,7 +903,13 @@ class RayvvinApi {
     final ordRow = await sb.from('order').select('*').eq('id', orderId).single();
     final order = OrderRecord.fromMap(ordRow);
 
-    final liRows = await sb.from('line_item').select('*').eq('order_id', orderId);
+    var liRows = await sb.from('line_item').select('*').eq('order_id', orderId);
+    if (liRows.isEmpty && order.cartId != null && order.cartId!.isNotEmpty) {
+      try {
+        liRows = await sb.from('line_item').select('*').eq('cart_id', order.cartId!);
+      } catch (_) {}
+    }
+
     final items = liRows
         .map<OrderLineItem>(
           (li) => OrderLineItem(
@@ -818,6 +923,22 @@ class RayvvinApi {
           ),
         )
         .toList();
+
+    Map<String, dynamic>? payRow;
+    try {
+      payRow = await sb
+          .from('payment')
+          .select('amount, currency_code, provider_id, data, captured_at')
+          .eq('order_id', orderId)
+          .maybeSingle();
+      if (payRow == null && order.cartId != null && order.cartId!.isNotEmpty) {
+        payRow = await sb
+            .from('payment')
+            .select('amount, currency_code, provider_id, data, captured_at')
+            .eq('cart_id', order.cartId!)
+            .maybeSingle();
+      }
+    } catch (_) {}
 
     UkAddressRecord? shippingAddr;
     if (order.shippingAddressId != null && order.shippingAddressId!.isNotEmpty) {
@@ -888,8 +1009,20 @@ class RayvvinApi {
         )
         .toList();
 
-    order.totalPence = items.fold(0, (sum, i) => sum + i.lineTotalPence);
+    final itemsTotal = items.fold<int>(0, (sum, i) => sum + i.lineTotalPence);
+    final payAmt = (payRow?['amount'] as num?)?.toInt() ?? 0;
+    final payData = payRow?['data'] is Map
+        ? Map<String, dynamic>.from(payRow!['data'] as Map)
+        : <String, dynamic>{};
+    final combinedMeta = <String, dynamic>{...payData, ...order.metadata};
+    final metaAmt = _extractMetaAmountPence(combinedMeta);
+
+    order.totalPence = itemsTotal > 0 ? itemsTotal : (payAmt > 0 ? payAmt : metaAmt);
     order.itemsCount = items.fold(0, (sum, i) => sum + i.quantity);
+    order.paymentRailLabel = _resolveRailLabel(payRow?['provider_id']?.toString(), combinedMeta);
+    if (payRow?['captured_at'] != null && order.paymentStatus == 'awaiting') {
+      order.paymentStatus = 'captured';
+    }
 
     return {
       'order': order,
@@ -1472,30 +1605,5 @@ class RayvvinApi {
       'metadata': metadata,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', storeId);
-  }
-
-  Future<Map<String, dynamic>> checkBackendHealth() async {
-    final swApi = Stopwatch()..start();
-    final apiRes = await medusaRequest('/admin/ping');
-    swApi.stop();
-
-    final swDb = Stopwatch()..start();
-    bool dbOk = false;
-    try {
-      await sb.from('store').select('id').limit(1);
-      dbOk = true;
-    } catch (_) {
-      dbOk = false;
-    }
-    swDb.stop();
-
-    return {
-      'apiOk': apiRes.ok,
-      'apiMs': swApi.elapsedMilliseconds,
-      'apiError': apiRes.error,
-      'dbOk': dbOk,
-      'dbMs': swDb.elapsedMilliseconds,
-      'baseUrl': await getMedusaBaseUrl(),
-    };
   }
 }

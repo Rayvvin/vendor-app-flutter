@@ -133,11 +133,12 @@ class _DispatchHubScreenState extends State<DispatchHubScreen> {
             'UK Dispatch & Collect Hub',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
-          bottom: const TabBar(
-            indicatorColor: RayvvinColors.mintBright,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white60,
-            tabs: [
+          bottom: TabBar(
+            indicatorColor: isDark ? RayvvinColors.mintBright : RayvvinColors.pine,
+            labelColor: isDark ? RayvvinColors.mintBright : RayvvinColors.pine,
+            unselectedLabelColor: muted,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            tabs: const [
               Tab(text: 'Shipments Board'),
               Tab(text: 'Delivery & Collect Rules'),
             ],

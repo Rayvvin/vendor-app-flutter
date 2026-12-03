@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 class RayvvinConfig {
@@ -14,14 +13,12 @@ class RayvvinConfig {
   static const String mediaBucket = 'rayvvin';
   static const String primaryCurrency = 'gbp';
   static const String storefrontUrl = 'https://rayvvin.com';
+  static const String supportEmail = 'merchants@rayvvin.com';
 
-  static String get defaultMedusaBaseUrl {
-    if (kIsWeb) return 'http://localhost:9000';
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:9000';
-    }
-    return 'http://localhost:9000';
-  }
+  static const String defaultMedusaBaseUrl = String.fromEnvironment(
+    'MEDUSA_BASE_URL',
+    defaultValue: 'https://medusa-ecommerce-4n4n.onrender.com',
+  );
 }
 
 final NumberFormat _gbpFormat = NumberFormat.currency(
@@ -62,8 +59,12 @@ String formatPounds(num? major, [String? currencyCode = 'gbp']) {
 String formatUkDate(DateTime? dt, {bool withTime = false}) {
   if (dt == null) return '—';
   final local = dt.toLocal();
-  return DateFormat(withTime ? 'dd MMM yyyy, HH:mm' : 'dd MMM yyyy', 'en_GB')
-      .format(local);
+  final pattern = withTime ? 'dd MMM yyyy, HH:mm' : 'dd MMM yyyy';
+  try {
+    return DateFormat(pattern, 'en_GB').format(local);
+  } catch (_) {
+    return DateFormat(pattern).format(local);
+  }
 }
 
 String formatSortCode(String raw) {

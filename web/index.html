@@ -1,28 +1,17 @@
 <!DOCTYPE html>
-<html>
+<html lang="en-GB">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0A2E28">
   <meta name="description" content="Rayvvin Merchant UK — Manage your UK African produce shop, Royal Mail & DPD dispatch, and GBP Faster Payments payouts.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Rayvvin Merchant">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
@@ -31,8 +20,82 @@
 
   <title>Rayvvin Merchant UK</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0A2E28;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #rayvvin-pre-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #12463D 0%, #0A2E28 58%, #051C18 100%);
+      color: #FBF8F2;
+      transition: opacity 0.35s ease;
+    }
+    #rayvvin-pre-splash .emblem {
+      width: 72px;
+      height: 72px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
+      margin-bottom: 18px;
+    }
+    #rayvvin-pre-splash .emblem img {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+    }
+    #rayvvin-pre-splash .brand {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      color: #FFFFFF;
+    }
+    #rayvvin-pre-splash .pill {
+      margin-top: 10px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #9EE0C9;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(158, 224, 201, 0.22);
+    }
+  </style>
 </head>
 <body>
+  <div id="rayvvin-pre-splash" aria-label="Loading Rayvvin Merchant UK">
+    <div class="emblem">
+      <img src="icons/Icon-192.png" alt="Rayvvin">
+    </div>
+    <div class="brand">Rayvvin</div>
+    <div class="pill">UK Merchant Studio · £ GBP</div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('rayvvin-pre-splash');
+      if (el) {
+        el.style.opacity = '0';
+        setTimeout(function () { el.remove(); }, 360);
+      }
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

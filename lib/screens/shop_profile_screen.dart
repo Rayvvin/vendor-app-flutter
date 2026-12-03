@@ -205,9 +205,9 @@ class _ShopProfileScreenState extends State<ShopProfileScreen> {
             onPressed: _saving ? null : _save,
             child: Text(
               _saving ? 'Saving…' : 'Save',
-              style: const TextStyle(
-                color: RayvvinColors.mintBright,
-                fontWeight: FontWeight.w700,
+              style: TextStyle(
+                color: isDark ? RayvvinColors.mintBright : RayvvinColors.pine,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),

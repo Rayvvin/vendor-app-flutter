@@ -14,9 +14,11 @@ class OverviewScreen extends StatefulWidget {
   const OverviewScreen({
     super.key,
     required this.onJumpToTab,
+    required this.onOpenStatusSheet,
   });
 
   final ValueChanged<int> onJumpToTab;
+  final VoidCallback onOpenStatusSheet;
 
   @override
   State<OverviewScreen> createState() => _OverviewScreenState();
@@ -107,15 +109,16 @@ class _OverviewScreenState extends State<OverviewScreen> {
     final toPack = _orders.where((o) => o.needsPacking).toList();
     final publishedCount = _products.where((p) => p.status == 'published').length;
 
-    // Build daily GBP points for chart
+    // Build daily GBP points for chart (safe DateFormat without crashing)
     final dailyMap = <String, double>{};
     final dailyLabels = <String, String>{};
     final sorted = [...filtered]
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     for (final o in sorted) {
-      final key = DateFormat('yyyy-MM-dd').format(o.createdAt.toLocal());
+      final local = o.createdAt.toLocal();
+      final key = DateFormat('yyyy-MM-dd').format(local);
       dailyMap[key] = (dailyMap[key] ?? 0) + (o.totalPence / 100.0);
-      dailyLabels[key] = DateFormat('dd MMM').format(o.createdAt.toLocal());
+      dailyLabels[key] = DateFormat('dd MMM').format(local);
     }
     final chartKeys = dailyMap.keys.toList();
     final chartPoints = chartKeys.map((k) => dailyMap[k]!).toList();
@@ -128,14 +131,15 @@ class _OverviewScreenState extends State<OverviewScreen> {
         if (v.inventoryQuantity <= 5) lowStockEntries.add((p, v));
       }
     }
-    lowStockEntries.sort((a, b) => a.$2.inventoryQuantity.compareTo(b.$2.inventoryQuantity));
+    lowStockEntries
+        .sort((a, b) => a.$2.inventoryQuantity.compareTo(b.$2.inventoryQuantity));
 
-    // Shop readiness checklist
     final checks = [
       (
         'Add UK street address & postcode',
         (shop?.address.isNotEmpty ?? false) &&
-            ((shop?.postcode.isNotEmpty ?? false) || (shop?.city.isNotEmpty ?? false)),
+            ((shop?.postcode.isNotEmpty ?? false) ||
+                (shop?.city.isNotEmpty ?? false)),
         () => widget.onJumpToTab(4),
       ),
       (
@@ -152,7 +156,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
         () => widget.onJumpToTab(4),
       ),
       (
-        'Verify UK bank Sort Code for payouts',
+        'Link UK bank Sort Code for payouts',
         _hasUkBank,
         () => widget.onJumpToTab(3),
       ),
@@ -160,113 +164,326 @@ class _OverviewScreenState extends State<OverviewScreen> {
     final doneChecks = checks.where((c) => c.$2).length;
 
     final hr = DateTime.now().hour;
-    final greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    final greet =
+        hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
 
     return RefreshIndicator(
       onRefresh: () async {
-        final session = context.read<MerchantSession>();
+        final s = context.read<MerchantSession>();
         await _load();
-        await session.refreshBadges();
+        await s.refreshBadges();
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
         children: [
-          // Greeting Banner
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${shop?.name ?? 'UK Shop'} · ${shop?.locationLabel ?? 'United Kingdom'}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4,
-                        color: isDark ? RayvvinColors.mintBright : RayvvinColors.teal,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$greet, ${id?.firstName ?? 'Merchant'}',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              FilledButton.icon(
-                onPressed: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ProductComposerScreen()),
-                  );
-                  _load();
-                },
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                ),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add Item', style: TextStyle(fontSize: 12.5)),
-              ),
-            ],
+          // Editorial Greeting
+          Text(
+            '$greet, ${id?.firstName ?? 'Merchant'}',
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
           if (_loading)
             const Padding(
-              padding: EdgeInsets.symmetric(vertical: 48),
+              padding: EdgeInsets.symmetric(vertical: 64),
               child: Center(child: CircularProgressIndicator()),
             )
           else ...[
-            // 2x2 Architectural GBP KPI Bento Grid
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.38,
+            // Hero Botanical Pine Revenue Card
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF0E3E36),
+                    RayvvinColors.pine,
+                    Color(0xFF061E1A),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: RayvvinColors.pine.withValues(alpha: 0.24),
+                    blurRadius: 24,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Text(
+                        'GROSS SALES · £ GBP',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.3,
+                          color: RayvvinColors.mintBright,
+                        ),
+                      ),
+                      const Spacer(),
+                      // Period Selector Pills inside hero
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: ['7d', '30d', '90d', 'all'].map((r) {
+                            final active = _range == r;
+                            return GestureDetector(
+                              onTap: () => setState(() => _range = r),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 160),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? Colors.white
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  r.toUpperCase(),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: active
+                                        ? RayvvinColors.pine
+                                        : Colors.white70,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      formatPence(grossPence, 'gbp'),
+                      style: const TextStyle(
+                        fontSize: 36,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -1.0,
+                        height: 1.05,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${filtered.length} UK order${filtered.length == 1 ? '' : 's'} · ${toPack.length} awaiting dispatch',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.white.withValues(alpha: 0.76),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.10),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => widget.onJumpToTab(3),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'GBP WALLET',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.9,
+                                    color: Colors.white.withValues(alpha: 0.62),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  formatPounds(_gbpBalance, 'gbp'),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 30,
+                          color: Colors.white.withValues(alpha: 0.14),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => widget.onJumpToTab(2),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'LIVE PRODUCE',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.9,
+                                    color: Colors.white.withValues(alpha: 0.62),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  '$publishedCount of ${_products.length} items',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // 4-Tile Native Merchant Quick Action Dock
+            Row(
               children: [
-                _KpiTile(
-                  label: 'SALES (${_range.toUpperCase()})',
-                  value: formatPence(grossPence, 'gbp'),
-                  sub: '${filtered.length} UK orders',
-                  accent: RayvvinColors.teal,
+                MerchantQuickAction(
+                  icon: Icons.add_box_outlined,
+                  label: 'Add Item',
+                  accentColor: RayvvinColors.terracotta,
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ProductComposerScreen(),
+                      ),
+                    );
+                    _load();
+                  },
+                ),
+                const SizedBox(width: 10),
+                MerchantQuickAction(
+                  icon: Icons.local_shipping_outlined,
+                  label: 'Pack Orders',
+                  badgeCount: toPack.length,
                   onTap: () => widget.onJumpToTab(1),
                 ),
-                _KpiTile(
-                  label: 'TO PACK',
-                  value: '${toPack.length}',
-                  sub: toPack.isNotEmpty ? 'Ready for dispatch' : 'All clear',
-                  accent: toPack.isNotEmpty ? RayvvinColors.saffron : RayvvinColors.teal,
-                  onTap: () => widget.onJumpToTab(1),
-                ),
-                _KpiTile(
-                  label: 'GBP WALLET',
-                  value: formatPounds(_gbpBalance, 'gbp'),
-                  sub: _hasUkBank ? 'UK bank linked' : 'Add Sort Code',
-                  accent: RayvvinColors.pine,
+                const SizedBox(width: 10),
+                MerchantQuickAction(
+                  icon: Icons.currency_pound_rounded,
+                  label: 'Withdraw',
+                  accentColor: RayvvinColors.teal,
                   onTap: () => widget.onJumpToTab(3),
                 ),
-                _KpiTile(
-                  label: 'CATALOGUE',
-                  value: '$publishedCount / ${_products.length}',
-                  sub: lowStockEntries.isNotEmpty
-                      ? '${lowStockEntries.length} low stock'
-                      : 'Stock healthy',
-                  accent: lowStockEntries.isNotEmpty
-                      ? RayvvinColors.saffron
-                      : RayvvinColors.teal,
-                  onTap: () => widget.onJumpToTab(2),
+                const SizedBox(width: 10),
+                MerchantQuickAction(
+                  icon: Icons.storefront_outlined,
+                  label: 'Shop Status',
+                  onTap: widget.onOpenStatusSheet,
                 ),
               ],
             ),
+
+            // Urgent Packing Callout Banner
+            if (toPack.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              InkWell(
+                onTap: () => widget.onJumpToTab(1),
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? RayvvinColors.terracotta.withValues(alpha: 0.16)
+                        : RayvvinColors.terracottaTint,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: RayvvinColors.terracotta.withValues(alpha: 0.30),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: RayvvinColors.terracotta,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.inventory_outlined,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${toPack.length} UK order${toPack.length == 1 ? '' : 's'} ready to pack',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              'Tap to book Royal Mail, DPD Chilled or Click & Collect',
+                              style: TextStyle(fontSize: 12, color: muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: RayvvinColors.terracotta,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 18),
 
             // GBP Sales Chart Card
@@ -278,40 +495,22 @@ class _OverviewScreenState extends State<OverviewScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'GBP Sales Trajectory',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        'GBP Sales Trend',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
                       ),
-                      Row(
-                        children: ['7d', '30d', '90d', 'all'].map((r) {
-                          final active = _range == r;
-                          return Padding(
-                            padding: const EdgeInsets.only(left: 4),
-                            child: InkWell(
-                              onTap: () => setState(() => _range = r),
-                              borderRadius: BorderRadius.circular(6),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: active
-                                      ? RayvvinColors.pine
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  r.toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: active ? Colors.white : muted,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
+                      Text(
+                        _range == 'all'
+                            ? 'All time'
+                            : 'Last ${_range.replaceAll('d', ' days')}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: muted,
+                        ),
                       ),
                     ],
                   ),
@@ -320,10 +519,10 @@ class _OverviewScreenState extends State<OverviewScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 18),
 
-            // UK Shop Readiness Card
+            // UK Shop Launch Readiness Card (only if incomplete)
             if (doneChecks < checks.length) ...[
+              const SizedBox(height: 18),
               HairlineCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,29 +531,35 @@ class _OverviewScreenState extends State<OverviewScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          'UK Shop Readiness',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                          'Shop Setup Checklist',
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         Text(
-                          '$doneChecks/${checks.length}',
+                          '$doneChecks of ${checks.length}',
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: RayvvinColors.teal,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(999),
                       child: LinearProgressIndicator(
                         value: doneChecks / checks.length,
                         minHeight: 6,
                         color: RayvvinColors.teal,
+                        backgroundColor: isDark
+                            ? RayvvinColors.darkSubtle
+                            : RayvvinColors.lightSubtle,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     ...checks.map(
                       (c) => ListTile(
                         dense: true,
@@ -364,33 +569,41 @@ class _OverviewScreenState extends State<OverviewScreen> {
                           c.$2
                               ? Icons.check_circle_rounded
                               : Icons.radio_button_unchecked_rounded,
-                          size: 18,
+                          size: 20,
                           color: c.$2 ? RayvvinColors.teal : muted,
                         ),
                         title: Text(
                           c.$1,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
                             decoration: c.$2 ? TextDecoration.lineThrough : null,
                             color: c.$2 ? muted : null,
                           ),
                         ),
-                        trailing: Icon(Icons.chevron_right_rounded, size: 18, color: muted),
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: muted,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
             ],
 
-            // Packing Queue Preview
+            // Recent Orders
+            const SizedBox(height: 22),
             SectionHeading(
               title: 'Recent Orders',
-              subtitle: 'Tap an order to pack & book UK courier',
+              subtitle: 'Tap any order to pack & dispatch',
               trailing: TextButton(
                 onPressed: () => widget.onJumpToTab(1),
-                child: const Text('See all', style: TextStyle(fontSize: 12.5)),
+                child: const Text(
+                  'View all',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -398,116 +611,107 @@ class _OverviewScreenState extends State<OverviewScreen> {
               const EmptyStateCard(
                 icon: Icons.shopping_bag_outlined,
                 title: 'No orders yet',
-                description: 'UK shopper baskets placed on Rayvvin appear here ready for packing.',
+                description:
+                    'UK shopper baskets placed on Rayvvin appear here ready for packing.',
               )
             else
               HairlineCard(
                 padding: EdgeInsets.zero,
                 child: Column(
-                  children: _orders.take(5).map((o) {
-                    return ListTile(
-                      onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => OrderWorkbenchScreen(orderId: o.id),
-                          ),
-                        );
-                        _load();
-                      },
-                      title: Row(
-                        children: [
-                          Text(
-                            '#${o.displayId}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                  children: [
+                    for (int i = 0; i < _orders.take(5).length; i++) ...[
+                      if (i > 0) const Divider(height: 1),
+                      _RecentOrderTile(
+                        order: _orders[i],
+                        muted: muted,
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  OrderWorkbenchScreen(orderId: _orders[i].id),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          StatusBadge(
-                            status: o.status == 'canceled'
-                                ? 'canceled'
-                                : o.fulfillmentStatus,
-                          ),
-                        ],
+                          );
+                          _load();
+                        },
                       ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Text(
-                          '${o.email} · ${o.itemsCount} item(s)',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: muted),
-                        ),
-                      ),
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            formatPence(o.totalPence, o.currencyCode),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                            ),
-                          ),
-                          Text(
-                            formatUkDate(o.createdAt),
-                            style: TextStyle(fontSize: 10.5, color: muted),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
+                    ],
+                  ],
                 ),
               ),
 
             // Low-Stock Watchlist
             if (lowStockEntries.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              SectionHeading(
+              const SizedBox(height: 22),
+              const SectionHeading(
                 title: 'Low-Stock Watchlist',
-                subtitle: 'Tap +10 to restock fresh & pantry items fast',
+                subtitle: 'Tap +10 to restock fast',
               ),
               const SizedBox(height: 10),
               HairlineCard(
                 padding: EdgeInsets.zero,
                 child: Column(
-                  children: lowStockEntries.take(5).map((entry) {
-                    final p = entry.$1;
-                    final v = entry.$2;
-                    return ListTile(
-                      leading: SafeProduceImage(url: p.thumbnail, width: 42, height: 42),
-                      title: Text(
-                        p.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                  children: [
+                    for (int i = 0; i < lowStockEntries.take(5).length; i++) ...[
+                      if (i > 0) const Divider(height: 1),
+                      Builder(
+                        builder: (_) {
+                          final p = lowStockEntries[i].$1;
+                          final v = lowStockEntries[i].$2;
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 4,
+                            ),
+                            leading: SafeProduceImage(
+                              url: p.thumbnail,
+                              width: 44,
+                              height: 44,
+                              radius: 12,
+                            ),
+                            title: Text(
+                              p.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${v.title} · Only ${v.inventoryQuantity} left',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: RayvvinColors.terracotta,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            trailing: FilledButton.tonal(
+                              onPressed: _restockingVarId == v.id
+                                  ? null
+                                  : () => _quickRestock(p, v),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 34),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                              child: Text(
+                                _restockingVarId == v.id ? '…' : '+10',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                      subtitle: Text(
-                        '${v.title} · Only ${v.inventoryQuantity} left',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: RayvvinColors.saffron,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      trailing: OutlinedButton(
-                        onPressed: _restockingVarId == v.id
-                            ? null
-                            : () => _quickRestock(p, v),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 34),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
-                        child: Text(
-                          _restockingVarId == v.id ? '…' : '+10',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    );
-                  }).toList(),
+                    ],
+                  ],
                 ),
               ),
             ],
@@ -518,61 +722,66 @@ class _OverviewScreenState extends State<OverviewScreen> {
   }
 }
 
-class _KpiTile extends StatelessWidget {
-  const _KpiTile({
-    required this.label,
-    required this.value,
-    required this.sub,
-    required this.accent,
+class _RecentOrderTile extends StatelessWidget {
+  const _RecentOrderTile({
+    required this.order,
+    required this.muted,
     required this.onTap,
   });
 
-  final String label;
-  final String value;
-  final String sub;
-  final Color accent;
+  final OrderRecord order;
+  final Color muted;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final muted = Theme.of(context).brightness == Brightness.dark
-        ? RayvvinColors.darkMutedInk
-        : RayvvinColors.lightMutedInk;
-
-    return HairlineCard(
-      accentTopColor: accent,
-      padding: const EdgeInsets.all(14),
+    return ListTile(
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      title: Row(
         children: [
           Text(
-            label,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.0,
-              color: muted,
-            ),
+            '#${order.displayId}',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
           ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
-              ),
-            ),
+          const SizedBox(width: 8),
+          StatusBadge(
+            status:
+                order.status == 'canceled' ? 'canceled' : order.fulfillmentStatus,
           ),
+          if (order.paymentRailLabel != null) ...[
+            const SizedBox(width: 6),
+            StatusBadge(
+              status: order.paymentRailLabel!.startsWith('Crypto')
+                  ? 'crypto'
+                  : order.paymentStatus,
+              customLabel: order.paymentRailLabel,
+              showDot: false,
+            ),
+          ],
+        ],
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          '${order.email.isEmpty ? 'UK Shopper' : order.email} · ${order.itemsCount} item${order.itemsCount == 1 ? '' : 's'}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12.5, color: muted),
+        ),
+      ),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
           Text(
-            sub,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11.5, color: muted),
+            formatPence(order.totalPence, order.currencyCode),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            formatUkDate(order.createdAt),
+            style: TextStyle(fontSize: 11, color: muted),
           ),
         ],
       ),

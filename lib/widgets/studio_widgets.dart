@@ -31,25 +31,38 @@ class HairlineCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.accentTopColor,
+    this.radius = 18,
     this.onTap,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color? accentTopColor;
+  final double radius;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final lineColor = isDark ? RayvvinColors.darkLine : RayvvinColors.lightLine;
+    final lineColor = isDark
+        ? RayvvinColors.darkLine
+        : RayvvinColors.lightLine.withValues(alpha: 0.85);
     final bg = isDark ? RayvvinColors.darkSurface : RayvvinColors.lightSurface;
 
     final card = Container(
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: lineColor),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: lineColor, width: 1),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: RayvvinColors.pine.withValues(alpha: 0.045),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -64,10 +77,13 @@ class HairlineCard extends StatelessWidget {
     );
 
     if (onTap == null) return card;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: card,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(radius),
+        child: card,
+      ),
     );
   }
 }
@@ -77,10 +93,12 @@ class StatusBadge extends StatelessWidget {
     super.key,
     required this.status,
     this.customLabel,
+    this.showDot = true,
   });
 
   final String status;
   final String? customLabel;
+  final bool showDot;
 
   @override
   Widget build(BuildContext context) {
@@ -99,12 +117,13 @@ class StatusBadge extends StatelessWidget {
       case 'credit':
       case 'delivered':
         fg = isDark ? RayvvinColors.mintBright : RayvvinColors.sage;
-        bg = RayvvinColors.teal.withValues(alpha: isDark ? 0.24 : 0.12);
+        bg = RayvvinColors.teal.withValues(alpha: isDark ? 0.24 : 0.11);
         break;
       case 'shipped':
       case 'fulfilled':
       case 'processing':
       case 'chilled':
+      case 'crypto':
         fg = isDark ? const Color(0xFF67E8F9) : RayvvinColors.sky;
         bg = RayvvinColors.sky.withValues(alpha: isDark ? 0.24 : 0.11);
         break;
@@ -116,14 +135,15 @@ class StatusBadge extends StatelessWidget {
       case 'awaiting':
       case 'pending':
       case 'busy':
-        fg = isDark ? const Color(0xFFFDBA74) : RayvvinColors.saffron;
-        bg = RayvvinColors.saffron.withValues(alpha: isDark ? 0.22 : 0.12);
+        fg = isDark ? const Color(0xFFFDBA74) : RayvvinColors.terracotta;
+        bg = RayvvinColors.terracotta.withValues(alpha: isDark ? 0.24 : 0.11);
         break;
       case 'canceled':
       case 'cancelled':
       case 'failed':
       case 'debit':
       case 'rejected':
+      case 'paused':
         fg = isDark ? const Color(0xFFFCA5A5) : RayvvinColors.danger;
         bg = RayvvinColors.danger.withValues(alpha: isDark ? 0.24 : 0.10);
         break;
@@ -139,24 +159,42 @@ class StatusBadge extends StatelessWidget {
       'captured': 'Paid',
       'awaiting': 'Awaiting',
       'canceled': 'Cancelled',
+      'published': 'Live',
     };
 
-    final text = customLabel ?? labelMap[key] ?? key.replaceAll('_', ' ');
+    final raw = customLabel ?? labelMap[key] ?? key.replaceAll('_', ' ');
+    final text = raw.isEmpty ? 'Status' : raw[0].toUpperCase() + raw.substring(1);
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: fg.withValues(alpha: 0.28)),
+        borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        text[0].toUpperCase() + text.substring(1),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: fg,
-          letterSpacing: 0.1,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showDot) ...[
+            Container(
+              width: 5.5,
+              height: 5.5,
+              decoration: BoxDecoration(
+                color: fg,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: fg,
+              letterSpacing: 0.1,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -166,9 +204,9 @@ class SafeProduceImage extends StatelessWidget {
   const SafeProduceImage({
     super.key,
     required this.url,
-    this.width = 52,
-    this.height = 52,
-    this.radius = 10,
+    this.width = 56,
+    this.height = 56,
+    this.radius = 12,
   });
 
   final String? url;
@@ -185,12 +223,9 @@ class SafeProduceImage extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? RayvvinColors.darkSubtle : RayvvinColors.lightSubtle,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: isDark ? RayvvinColors.darkLine : RayvvinColors.lightLine,
-        ),
       ),
       child: Icon(
-        Icons.inventory_2_outlined,
+        Icons.shopping_basket_outlined,
         size: math.min(width, height) * 0.42,
         color: isDark ? RayvvinColors.darkMutedInk : RayvvinColors.lightMutedInk,
       ),
@@ -207,6 +242,118 @@ class SafeProduceImage extends StatelessWidget {
         fit: BoxFit.cover,
         placeholder: (_, __) => placeholder,
         errorWidget: (_, __, ___) => placeholder,
+      ),
+    );
+  }
+}
+
+class MerchantQuickAction extends StatelessWidget {
+  const MerchantQuickAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.accentColor,
+    this.badgeCount = 0,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color? accentColor;
+  final int badgeCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = accentColor ?? (isDark ? RayvvinColors.mintBright : RayvvinColors.pine);
+    final tileBg = isDark
+        ? RayvvinColors.darkSurface
+        : RayvvinColors.lightSurface;
+    final iconBg = accentColor != null
+        ? accentColor!.withValues(alpha: isDark ? 0.22 : 0.12)
+        : (isDark ? RayvvinColors.darkSubtle : RayvvinColors.mint);
+
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+            decoration: BoxDecoration(
+              color: tileBg,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: isDark
+                    ? RayvvinColors.darkLine
+                    : RayvvinColors.lightLine.withValues(alpha: 0.85),
+              ),
+              boxShadow: isDark
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: RayvvinColors.pine.withValues(alpha: 0.04),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: iconBg,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(icon, size: 20, color: fg),
+                    ),
+                    if (badgeCount > 0)
+                      Positioned(
+                        top: -5,
+                        right: -6,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: RayvvinColors.terracotta,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: tileBg, width: 1.5),
+                          ),
+                          child: Text(
+                            '$badgeCount',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -231,7 +378,7 @@ class SectionHeading extends StatelessWidget {
         : RayvvinColors.lightMutedInk;
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: Column(
@@ -240,9 +387,9 @@ class SectionHeading extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.2,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
                 ),
               ),
               if (subtitle != null)
@@ -250,7 +397,7 @@ class SectionHeading extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     subtitle!,
-                    style: TextStyle(fontSize: 12, color: muted),
+                    style: TextStyle(fontSize: 12.5, color: muted),
                   ),
                 ),
             ],
@@ -285,14 +432,15 @@ class EmptyStateCard extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: 54,
+            height: 54,
             decoration: BoxDecoration(
               color: isDark ? RayvvinColors.darkSubtle : RayvvinColors.mint,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(
               icon,
+              size: 26,
               color: isDark ? RayvvinColors.mintBright : RayvvinColors.teal,
             ),
           ),
@@ -300,16 +448,16 @@ class EmptyStateCard extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           Text(
             description,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: muted, height: 1.45),
+            style: TextStyle(fontSize: 13, color: muted, height: 1.45),
           ),
           if (action != null) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             action!,
           ],
         ],
@@ -318,7 +466,7 @@ class EmptyStateCard extends StatelessWidget {
   }
 }
 
-/// Custom-painted GBP Revenue Trajectory Area Chart (zero third-party chart fragility).
+/// Custom-painted GBP Revenue Trajectory Area Chart.
 class GbpRevenueChart extends StatelessWidget {
   const GbpRevenueChart({
     super.key,
@@ -334,19 +482,16 @@ class GbpRevenueChart extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     if (points.isEmpty) {
       return Container(
-        height: 145,
+        height: 140,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isDark ? RayvvinColors.darkCanvas : RayvvinColors.lightCanvas,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isDark ? RayvvinColors.darkLine : RayvvinColors.lightLine,
-          ),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Text(
           'No GBP sales in this period yet',
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 12.5,
             color: isDark ? RayvvinColors.darkMutedInk : RayvvinColors.lightMutedInk,
           ),
         ),
@@ -356,19 +501,21 @@ class GbpRevenueChart extends StatelessWidget {
     return Column(
       children: [
         SizedBox(
-          height: 150,
+          height: 148,
           width: double.infinity,
           child: CustomPaint(
             painter: _GbpAreaPainter(
               points: points,
               strokeColor: isDark ? RayvvinColors.mintBright : RayvvinColors.teal,
-              gridColor: isDark ? RayvvinColors.darkLine : RayvvinColors.lightLine,
+              gridColor: isDark
+                  ? RayvvinColors.darkLine
+                  : RayvvinColors.lightLine.withValues(alpha: 0.75),
               textColor: isDark ? RayvvinColors.darkMutedInk : RayvvinColors.lightMutedInk,
             ),
           ),
         ),
         if (labels.isNotEmpty) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -376,6 +523,7 @@ class GbpRevenueChart extends StatelessWidget {
                 labels.first,
                 style: TextStyle(
                   fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
                   color: isDark
                       ? RayvvinColors.darkMutedInk
                       : RayvvinColors.lightMutedInk,
@@ -386,6 +534,7 @@ class GbpRevenueChart extends StatelessWidget {
                   labels[labels.length ~/ 2],
                   style: TextStyle(
                     fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
                     color: isDark
                         ? RayvvinColors.darkMutedInk
                         : RayvvinColors.lightMutedInk,
@@ -396,6 +545,7 @@ class GbpRevenueChart extends StatelessWidget {
                   labels.last,
                   style: TextStyle(
                     fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
                     color: isDark
                         ? RayvvinColors.darkMutedInk
                         : RayvvinColors.lightMutedInk,
@@ -426,7 +576,7 @@ class _GbpAreaPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final maxVal = points.reduce(math.max);
     final safeMax = maxVal <= 0 ? 10.0 : maxVal * 1.15;
-    const leftPad = 42.0;
+    const leftPad = 44.0;
     const topPad = 10.0;
     const bottomPad = 6.0;
     final chartW = math.max(10.0, size.width - leftPad - 6);
@@ -436,7 +586,6 @@ class _GbpAreaPainter extends CustomPainter {
       ..color = gridColor
       ..strokeWidth = 1;
 
-    // 3 horizontal GBP gridlines
     for (int i = 0; i <= 2; i++) {
       final y = topPad + (chartH / 2) * i;
       canvas.drawLine(Offset(leftPad, y), Offset(size.width, y), gridPaint);
@@ -444,7 +593,7 @@ class _GbpAreaPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '£${val >= 100 ? val.toStringAsFixed(0) : val.toStringAsFixed(1)}',
-          style: TextStyle(fontSize: 10, color: textColor),
+          style: TextStyle(fontSize: 10, color: textColor, fontWeight: FontWeight.w500),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -479,7 +628,7 @@ class _GbpAreaPainter extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: [
           strokeColor.withValues(alpha: 0.28),
-          strokeColor.withValues(alpha: 0.02),
+          strokeColor.withValues(alpha: 0.01),
         ],
       ).createShader(Rect.fromLTWH(leftPad, topPad, chartW, chartH));
 
@@ -488,15 +637,17 @@ class _GbpAreaPainter extends CustomPainter {
     final strokePaint = Paint()
       ..color = strokeColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
+      ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round;
 
     canvas.drawPath(linePath, strokePaint);
 
-    // Data point dots
     final dotPaint = Paint()..color = strokeColor;
+    final haloPaint = Paint()..color = strokeColor.withValues(alpha: 0.2);
     for (final c in coords) {
-      canvas.drawCircle(c, points.length > 16 ? 2.2 : 3.4, dotPaint);
+      final r = points.length > 16 ? 2.4 : 3.6;
+      canvas.drawCircle(c, r + 2.5, haloPaint);
+      canvas.drawCircle(c, r, dotPaint);
     }
   }
 

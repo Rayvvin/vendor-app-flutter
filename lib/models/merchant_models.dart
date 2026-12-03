@@ -327,30 +327,36 @@ class OrderRecord {
     required this.email,
     required this.currencyCode,
     this.storeId,
+    this.cartId,
     this.customerId,
     this.shippingAddressId,
     required this.createdAt,
+    this.metadata = const {},
     this.totalPence = 0,
     this.itemsCount = 0,
     this.shippingCity,
     this.shippingPostcode,
+    this.paymentRailLabel,
   });
 
   final String id;
   final int displayId;
   final String status;
   final String fulfillmentStatus;
-  final String paymentStatus;
+  String paymentStatus;
   final String email;
   final String currencyCode;
   final String? storeId;
+  final String? cartId;
   final String? customerId;
   final String? shippingAddressId;
   final DateTime createdAt;
+  final Map<String, dynamic> metadata;
   int totalPence;
   int itemsCount;
   String? shippingCity;
   String? shippingPostcode;
+  String? paymentRailLabel;
 
   bool get needsPacking =>
       fulfillmentStatus == 'not_fulfilled' && status != 'canceled';
@@ -364,9 +370,13 @@ class OrderRecord {
         email: m['email']?.toString() ?? '',
         currencyCode: (m['currency_code']?.toString() ?? 'gbp').toLowerCase(),
         storeId: m['store_id']?.toString(),
+        cartId: m['cart_id']?.toString(),
         customerId: m['customer_id']?.toString(),
         shippingAddressId: m['shipping_address_id']?.toString(),
         createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '') ?? DateTime.now(),
+        metadata: m['metadata'] is Map
+            ? Map<String, dynamic>.from(m['metadata'] as Map)
+            : const {},
       );
 }
 

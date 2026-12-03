@@ -18,7 +18,7 @@ class OrdersScreen extends StatefulWidget {
 class _OrdersScreenState extends State<OrdersScreen> {
   final _searchCtrl = TextEditingController();
   bool _loading = true;
-  String _filter = 'all'; // all | to_pack | fulfilled | shipped | completed | canceled
+  String _filter = 'all';
   List<OrderRecord> _orders = [];
 
   @override
@@ -101,7 +101,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
     final filters = [
       ('all', 'All (${_orders.length})'),
-      ('to_pack', 'Needs Packing ($toPackCount)'),
+      ('to_pack', 'To Pack ($toPackCount)'),
       ('fulfilled', 'Packed'),
       ('shipped', 'Dispatched ($dispatchedCount)'),
       ('completed', 'Completed'),
@@ -115,120 +115,46 @@ class _OrdersScreenState extends State<OrdersScreen> {
         await session.refreshBadges();
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
         children: [
           SectionHeading(
-            title: 'UK Orders Queue',
+            title: 'UK Orders',
             subtitle:
-                '${_orders.length} orders · ${formatPence(totalGbpPence, 'gbp')} total volume',
+                '${_orders.length} total · ${formatPence(totalGbpPence, 'gbp')} gross',
+          ),
+          const SizedBox(height: 14),
+
+          // Compact Summary Strip
+          HairlineCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                _OrderStatCell(
+                  label: 'TO PACK',
+                  value: '$toPackCount',
+                  accent: toPackCount > 0 ? RayvvinColors.terracotta : null,
+                ),
+                _StatDivider(),
+                _OrderStatCell(
+                  label: 'IN TRANSIT',
+                  value: '$dispatchedCount',
+                ),
+                _StatDivider(),
+                _OrderStatCell(
+                  label: 'GBP VOLUME',
+                  value: formatPence(totalGbpPence, 'gbp'),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
 
-          // Quick strip KPIs
-          Row(
-            children: [
-              Expanded(
-                child: HairlineCard(
-                  accentTopColor: toPackCount > 0
-                      ? RayvvinColors.saffron
-                      : RayvvinColors.teal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'TO PACK',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1,
-                          color: muted,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '$toPackCount',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: HairlineCard(
-                  accentTopColor: RayvvinColors.sky,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'IN TRANSIT',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1,
-                          color: muted,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '$dispatchedCount',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: HairlineCard(
-                  accentTopColor: RayvvinColors.pine,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'GBP GROSS',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1,
-                          color: muted,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          formatPence(totalGbpPence, 'gbp'),
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Search input
+          // Rounded Pill Search Bar
           TextField(
             controller: _searchCtrl,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Search #order ID, shopper email, or UK postcode…',
+              hintText: 'Search #order, shopper email, or postcode…',
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               suffixIcon: _searchCtrl.text.isNotEmpty
                   ? IconButton(
@@ -239,11 +165,30 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       },
                     )
                   : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(999),
+                borderSide: BorderSide(color: Theme.of(context).dividerColor),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(999),
+                borderSide: BorderSide(color: Theme.of(context).dividerColor),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(999),
+                borderSide: const BorderSide(
+                  color: RayvvinColors.pine,
+                  width: 1.5,
+                ),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
             ),
           ),
           const SizedBox(height: 12),
 
-          // Status Filter Chips
+          // Sleek Horizontal Status Pills
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -251,10 +196,43 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 final selected = _filter == f.$1;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(f.$2, style: const TextStyle(fontSize: 12)),
-                    selected: selected,
-                    onSelected: (_) => setState(() => _filter = f.$1),
+                  child: InkWell(
+                    onTap: () => setState(() => _filter = f.$1),
+                    borderRadius: BorderRadius.circular(999),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? (f.$1 == 'to_pack'
+                                ? RayvvinColors.terracotta
+                                : RayvvinColors.pine)
+                            : (isDark
+                                ? RayvvinColors.darkSurface
+                                : RayvvinColors.lightSurface),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: selected
+                              ? Colors.transparent
+                              : Theme.of(context).dividerColor,
+                        ),
+                      ),
+                      child: Text(
+                        f.$2,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: selected
+                              ? Colors.white
+                              : (isDark
+                                  ? RayvvinColors.darkInk
+                                  : RayvvinColors.pine),
+                        ),
+                      ),
+                    ),
                   ),
                 );
               }).toList(),
@@ -292,11 +270,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   .where((s) => s.trim().isNotEmpty)
                   .join(' · ');
               return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: HairlineCard(
                   accentTopColor:
-                      o.needsPacking ? RayvvinColors.saffron : null,
-                  padding: const EdgeInsets.all(14),
+                      o.needsPacking ? RayvvinColors.terracotta : null,
+                  padding: const EdgeInsets.all(15),
                   onTap: () async {
                     final session = context.read<MerchantSession>();
                     await Navigator.push(
@@ -316,33 +294,50 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           Text(
                             '#${o.displayId}',
                             style: const TextStyle(
-                              fontSize: 15.5,
+                              fontSize: 16,
                               fontWeight: FontWeight.w800,
+                              letterSpacing: -0.2,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          StatusBadge(
-                            status: o.status == 'canceled'
-                                ? 'canceled'
-                                : o.fulfillmentStatus,
-                          ),
-                          const SizedBox(width: 6),
-                          StatusBadge(status: o.paymentStatus),
                           const Spacer(),
                           Text(
                             formatPence(o.totalPence, o.currencyCode),
                             style: const TextStyle(
-                              fontSize: 15.5,
+                              fontSize: 16,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          StatusBadge(
+                            status: o.status == 'canceled'
+                                ? 'canceled'
+                                : o.fulfillmentStatus,
+                          ),
+                          StatusBadge(status: o.paymentStatus),
+                          if (o.paymentRailLabel != null)
+                            StatusBadge(
+                              status: o.paymentRailLabel!.startsWith('Crypto')
+                                  ? 'crypto'
+                                  : 'active',
+                              customLabel: o.paymentRailLabel,
+                              showDot: false,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
                       Row(
                         children: [
-                          Icon(Icons.person_outline_rounded,
-                              size: 15, color: muted),
+                          Icon(
+                            Icons.person_outline_rounded,
+                            size: 15,
+                            color: muted,
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -351,7 +346,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -364,8 +359,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          Icon(Icons.location_on_outlined,
-                              size: 15, color: muted),
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 15,
+                            color: muted,
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -376,18 +374,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             ),
                           ),
                           Text(
-                            '${o.itemsCount} item(s)',
+                            '${o.itemsCount} item${o.itemsCount == 1 ? '' : 's'}',
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               color: isDark
                                   ? RayvvinColors.mintBright
                                   : RayvvinColors.teal,
                             ),
                           ),
                           const SizedBox(width: 4),
-                          Icon(Icons.chevron_right_rounded,
-                              size: 18, color: muted),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: muted,
+                          ),
                         ],
                       ),
                     ],
@@ -397,6 +398,66 @@ class _OrdersScreenState extends State<OrdersScreen> {
             }),
         ],
       ),
+    );
+  }
+}
+
+class _OrderStatCell extends StatelessWidget {
+  const _OrderStatCell({
+    required this.label,
+    required this.value,
+    this.accent,
+  });
+
+  final String label;
+  final String value;
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).brightness == Brightness.dark
+        ? RayvvinColors.darkMutedInk
+        : RayvvinColors.lightMutedInk;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.9,
+              color: muted,
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: accent,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatDivider extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 30,
+      margin: const EdgeInsets.symmetric(horizontal: 10),
+      color: Theme.of(context).dividerColor,
     );
   }
 }

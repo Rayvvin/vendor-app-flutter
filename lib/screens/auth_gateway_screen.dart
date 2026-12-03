@@ -14,6 +14,11 @@ class AuthGatewayScreen extends StatefulWidget {
 }
 
 class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
+  // Show a crisp editorial mobile welcome screen first, then slide into Sign In / Open a UK Shop.
+  bool _showWelcome = true;
+  int _welcomePage = 0;
+  final _pageCtrl = PageController();
+
   bool _isSignup = false;
   int _signupStep = 1;
   bool _busy = false;
@@ -33,8 +38,33 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
   String _hygieneRating = '5';
   final Set<String> _deliveryModes = {'uk_courier', 'click_collect'};
 
+  static const _slides = [
+    (
+      image: 'assets/images/editorial_uk_grocer.jpg',
+      eyebrow: 'RAYVVIN MERCHANT UK',
+      title: 'Run your UK African produce shop from your pocket.',
+      body:
+          'List yams, plantains, swallow flours, and fresh greens priced in £ GBP — synced live to Rayvvin shoppers across Britain.',
+    ),
+    (
+      image: 'assets/images/editorial_coldchain_fresh.jpg',
+      eyebrow: 'UK DISPATCH & COLLECT',
+      title: 'Pack Royal Mail, DPD Chilled & Click-and-Collect fast.',
+      body:
+          'Manage incoming orders, send live tracking links, and tag chilled or frozen cold-chain parcels in seconds.',
+    ),
+    (
+      image: 'assets/images/hero_produce_spread.jpg',
+      eyebrow: 'FASTER PAYMENTS (£)',
+      title: 'Settle earnings directly to your UK business bank.',
+      body:
+          'Track card, PayHelp, and crypto baskets in real time and withdraw £ GBP via UK Faster Payments whenever you choose.',
+    ),
+  ];
+
   @override
   void dispose() {
+    _pageCtrl.dispose();
     _emailCtrl.dispose();
     _passCtrl.dispose();
     _firstNameCtrl.dispose();
@@ -54,6 +84,14 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
         backgroundColor: error ? RayvvinColors.danger : RayvvinColors.pine,
       ),
     );
+  }
+
+  void _enterAuth({required bool signup}) {
+    setState(() {
+      _showWelcome = false;
+      _isSignup = signup;
+      _signupStep = 1;
+    });
   }
 
   Future<void> _handleSignIn() async {
@@ -79,8 +117,10 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
     final email = _emailCtrl.text.trim();
     final pass = _passCtrl.text;
     if (_firstNameCtrl.text.trim().isEmpty || email.isEmpty || pass.length < 6) {
-      _toast('Enter your name, email, and a password of at least 6 characters.',
-          error: true);
+      _toast(
+        'Enter your name, business email, and a password of at least 6 characters.',
+        error: true,
+      );
       return;
     }
     setState(() => _busy = true);
@@ -144,7 +184,7 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
         builder: (ctx, setSheet) => Padding(
           padding: EdgeInsets.fromLTRB(
             20,
-            8,
+            6,
             20,
             MediaQuery.of(ctx).viewInsets.bottom + 24,
           ),
@@ -154,14 +194,17 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
             children: [
               const Text(
                 'Reset Merchant Password',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
               Text(
                 codeSent
                     ? 'Enter the 6-digit code sent to ${resetEmailCtrl.text.trim()} and choose a new password.'
                     : 'We will email a 6-digit security code to reset your Rayvvin login.',
-                style: const TextStyle(fontSize: 13, color: RayvvinColors.lightMutedInk),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: RayvvinColors.lightMutedInk,
+                ),
               ),
               const SizedBox(height: 16),
               if (!codeSent) ...[
@@ -170,7 +213,7 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
                   keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(
                     labelText: 'Registered Email',
-                    prefixIcon: Icon(Icons.mail_outline, size: 18),
+                    prefixIcon: Icon(Icons.mail_outline_rounded, size: 19),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -191,7 +234,10 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
                             setSheet(() => codeSent = true);
                             _toast('6-digit reset code sent to $em');
                           } else {
-                            _toast(res.error ?? 'Could not send reset code', error: true);
+                            _toast(
+                              res.error ?? 'Could not send reset code',
+                              error: true,
+                            );
                           }
                         },
                   child: Text(sheetBusy ? 'Sending…' : 'Send 6-Digit Reset Code'),
@@ -203,7 +249,7 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
                   maxLength: 6,
                   decoration: const InputDecoration(
                     labelText: '6-Digit Verification Code',
-                    prefixIcon: Icon(Icons.pin_outlined, size: 18),
+                    prefixIcon: Icon(Icons.pin_outlined, size: 19),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -212,7 +258,7 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
                   obscureText: true,
                   decoration: const InputDecoration(
                     labelText: 'New Password (min 6 chars)',
-                    prefixIcon: Icon(Icons.lock_outline, size: 18),
+                    prefixIcon: Icon(Icons.lock_outline_rounded, size: 19),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -250,117 +296,371 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final session = context.watch<MerchantSession>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 340),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: _showWelcome
+          ? _buildWelcomeExperience()
+          : _buildAuthFormScreen(),
+    );
+  }
+
+  Widget _buildWelcomeExperience() {
+    final slide = _slides[_welcomePage];
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          // Deep Obsidian Pine Editorial Header Banner
-          SliverToBoxAdapter(
-            child: Container(
-              color: RayvvinColors.pine,
-              padding: EdgeInsets.fromLTRB(
-                20,
-                MediaQuery.of(context).padding.top + 18,
-                20,
-                28,
-              ),
+      key: const ValueKey('welcome-carousel'),
+      backgroundColor: RayvvinColors.pine,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Full-bleed swipeable editorial UK African grocer photography
+          PageView.builder(
+            controller: _pageCtrl,
+            itemCount: _slides.length,
+            onPageChanged: (i) => setState(() => _welcomePage = i),
+            itemBuilder: (_, idx) => Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  _slides[idx].image,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) =>
+                      Container(color: RayvvinColors.pine),
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        RayvvinColors.pine.withValues(alpha: 0.65),
+                        RayvvinColors.pine.withValues(alpha: 0.25),
+                        RayvvinColors.pine.withValues(alpha: 0.88),
+                        const Color(0xFF061E1A),
+                      ],
+                      stops: const [0.0, 0.34, 0.68, 1.0],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Top wordmark + Skip to Sign In
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Row(
-                        children: [
-                          RayvvinWordmark(light: true, height: 24),
-                          SizedBox(width: 10),
-                          Text(
-                            'MERCHANT UK',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.5,
-                              color: RayvvinColors.mintBright,
-                            ),
+                      const RayvvinWordmark(light: true, height: 24),
+                      TextButton(
+                        onPressed: () => _enterAuth(signup: false),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          backgroundColor: Colors.white.withValues(alpha: 0.14),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
                           ),
-                        ],
-                      ),
-                      IconButton(
-                        onPressed: session.toggleTheme,
-                        icon: Icon(
-                          isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                          color: Colors.white70,
-                          size: 20,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        child: const Text(
+                          'Sign In',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
                   ),
+
+                  const Spacer(),
+
+                  // Animated copy block
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    child: Column(
+                      key: ValueKey(_welcomePage),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: RayvvinColors.terracotta.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            slide.eyebrow,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          slide.title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            height: 1.14,
+                            letterSpacing: -0.6,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          slide.body,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.84),
+                            fontSize: 14,
+                            height: 1.48,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
                   const SizedBox(height: 22),
-                  const Text(
-                    'Run your UK African produce shop in GBP (£).',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 25,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                      letterSpacing: -0.4,
+
+                  // Interactive page indicator pills
+                  Row(
+                    children: List.generate(_slides.length, (i) {
+                      final active = i == _welcomePage;
+                      return GestureDetector(
+                        onTap: () => _pageCtrl.animateToPage(
+                          i,
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                        ),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          margin: const EdgeInsets.only(right: 7),
+                          width: active ? 28 : 8,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: active
+                                ? RayvvinColors.mintBright
+                                : Colors.white.withValues(alpha: 0.34),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // Primary & Secondary Native CTAs
+                  FilledButton(
+                    onPressed: () => _enterAuth(signup: false),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: RayvvinColors.lightCanvas,
+                      foregroundColor: RayvvinColors.pine,
+                      minimumSize: const Size(double.infinity, 54),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: const Text(
+                      'Sign In to Your Shop',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Pack Royal Mail, DPD Chilled & Click-and-Collect orders and settle straight to your UK bank.',
-                    style: TextStyle(
-                      color: Color(0xFFB7CFC7),
-                      fontSize: 13.5,
-                      height: 1.45,
+                  const SizedBox(height: 11),
+                  OutlinedButton(
+                    onPressed: () => _enterAuth(signup: true),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.38),
+                        width: 1.2,
+                      ),
+                      minimumSize: const Size(double.infinity, 52),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: const Text(
+                      'Open a New UK Shop',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: const [
-                      _HeaderTag(label: 'GBP (£) Settlements'),
-                      _HeaderTag(label: 'Chilled & Frozen Tags'),
-                      _HeaderTag(label: 'UK Couriers & Collect'),
-                    ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAuthFormScreen() {
+    final session = context.watch<MerchantSession>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final canvas = isDark ? RayvvinColors.darkCanvas : RayvvinColors.lightCanvas;
+
+    return Scaffold(
+      key: const ValueKey('auth-form'),
+      backgroundColor: canvas,
+      body: CustomScrollView(
+        slivers: [
+          // Compact editorial photographic header with smooth rounded sheet overlap
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 204 + MediaQuery.of(context).padding.top,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(
+                    'assets/images/editorial_uk_grocer.jpg',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        Container(color: RayvvinColors.pine),
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          RayvvinColors.pine.withValues(alpha: 0.78),
+                          RayvvinColors.pine.withValues(alpha: 0.92),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              IconButton(
+                                tooltip: 'Back to overview',
+                                onPressed: () =>
+                                    setState(() => _showWelcome = true),
+                                style: IconButton.styleFrom(
+                                  backgroundColor:
+                                      Colors.white.withValues(alpha: 0.14),
+                                  foregroundColor: Colors.white,
+                                ),
+                                icon: const Icon(
+                                  Icons.arrow_back_rounded,
+                                  size: 19,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              const RayvvinWordmark(light: true, height: 22),
+                              const Spacer(),
+                              IconButton(
+                                onPressed: session.toggleTheme,
+                                style: IconButton.styleFrom(
+                                  backgroundColor:
+                                      Colors.white.withValues(alpha: 0.14),
+                                  foregroundColor: Colors.white,
+                                ),
+                                icon: Icon(
+                                  isDark
+                                      ? Icons.light_mode_outlined
+                                      : Icons.dark_mode_outlined,
+                                  size: 19,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          Text(
+                            _isSignup
+                                ? 'Open your UK shop'
+                                : 'Welcome back, Merchant',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 25,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _isSignup
+                                ? 'Launch your African produce storefront in £ GBP.'
+                                : 'Manage live orders, catalogue & UK payouts.',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.78),
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: canvas,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(28),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
 
-          // Main Auth / Onboarding Card
+          // Main Warm-Linen Native Form Sheet
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 36),
             sliver: SliverToBoxAdapter(
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
+                  constraints: const BoxConstraints(maxWidth: 480),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Mode Segmented Switcher
+                      // Pill Mode Switcher
                       Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
                           color: isDark
                               ? RayvvinColors.darkSurface
-                              : RayvvinColors.lightSurface,
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(
-                            color: isDark
-                                ? RayvvinColors.darkLine
-                                : RayvvinColors.lightLine,
-                          ),
+                              : RayvvinColors.lightSubtle,
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Row(
                           children: [
                             Expanded(
                               child: _ModeTab(
-                                label: 'Merchant Sign In',
+                                label: 'Sign In',
                                 selected: !_isSignup,
                                 onTap: () => setState(() {
                                   _isSignup = false;
@@ -381,16 +681,14 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 22),
 
-                      HairlineCard(
-                        padding: const EdgeInsets.all(20),
-                        child: !_isSignup
-                            ? _buildSignInForm()
-                            : (_signupStep == 1
-                                ? _buildSignupStep1()
-                                : _buildSignupStep2()),
-                      ),
+                      if (!_isSignup)
+                        _buildSignInForm()
+                      else if (_signupStep == 1)
+                        _buildSignupStep1()
+                      else
+                        _buildSignupStep2(),
                     ],
                   ),
                 ),
@@ -406,38 +704,33 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Sign in to your shop',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Access your live GBP sales, produce inventory, and UK dispatch desk.',
-          style: TextStyle(fontSize: 12.5, color: RayvvinColors.lightMutedInk),
-        ),
-        const SizedBox(height: 18),
         TextField(
           controller: _emailCtrl,
           keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
           decoration: const InputDecoration(
             labelText: 'Merchant Email',
             hintText: 'you@yourukshop.co.uk',
-            prefixIcon: Icon(Icons.mail_outline, size: 18),
+            prefixIcon: Icon(Icons.mail_outline_rounded, size: 19),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         TextField(
           controller: _passCtrl,
           obscureText: _obscurePassword,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) {
+            if (!_busy) _handleSignIn();
+          },
           decoration: InputDecoration(
             labelText: 'Password',
-            prefixIcon: const Icon(Icons.lock_outline, size: 18),
+            prefixIcon: const Icon(Icons.lock_outline_rounded, size: 19),
             suffixIcon: IconButton(
               icon: Icon(
                 _obscurePassword
                     ? Icons.visibility_outlined
                     : Icons.visibility_off_outlined,
-                size: 18,
+                size: 19,
               ),
               onPressed: () =>
                   setState(() => _obscurePassword = !_obscurePassword),
@@ -450,21 +743,36 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
             onPressed: _openForgotPasswordSheet,
             child: const Text(
               'Forgot password?',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        FilledButton.icon(
+        const SizedBox(height: 6),
+        FilledButton(
           onPressed: _busy ? null : _handleSignIn,
-          icon: _busy
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(double.infinity, 54),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          child: _busy
               ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: Colors.white,
+                  ),
                 )
-              : const Icon(Icons.arrow_forward_rounded, size: 18),
-          label: Text(_busy ? 'Signing in…' : 'Enter Merchant Studio'),
+              : const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text('Enter Merchant Studio'),
+                    SizedBox(width: 8),
+                    Icon(Icons.arrow_forward_rounded, size: 19),
+                  ],
+                ),
         ),
       ],
     );
@@ -475,20 +783,15 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text(
-          'STEP 1 OF 2 · OWNER LOGIN',
+          'STEP 1 OF 2 · OWNER ACCOUNT',
           style: TextStyle(
             fontSize: 11,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             letterSpacing: 1.2,
-            color: RayvvinColors.teal,
+            color: RayvvinColors.terracotta,
           ),
         ),
-        const SizedBox(height: 4),
-        const Text(
-          'Create your merchant account',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
@@ -497,7 +800,7 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
                 decoration: const InputDecoration(labelText: 'First Name *'),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: TextField(
                 controller: _lastNameCtrl,
@@ -506,56 +809,71 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         TextField(
           controller: _emailCtrl,
           keyboardType: TextInputType.emailAddress,
           decoration: const InputDecoration(
             labelText: 'Business Email *',
             hintText: 'orders@yourshop.co.uk',
-            prefixIcon: Icon(Icons.mail_outline, size: 18),
+            prefixIcon: Icon(Icons.mail_outline_rounded, size: 19),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         TextField(
           controller: _phoneCtrl,
           keyboardType: TextInputType.phone,
           decoration: const InputDecoration(
-            labelText: 'UK Phone Number',
+            labelText: 'UK Mobile / Shop Phone',
             hintText: '+44 7700 900123',
-            prefixIcon: Icon(Icons.phone_outlined, size: 18),
+            prefixIcon: Icon(Icons.phone_outlined, size: 19),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         TextField(
           controller: _passCtrl,
           obscureText: _obscurePassword,
           decoration: InputDecoration(
             labelText: 'Password (min 6 chars) *',
-            prefixIcon: const Icon(Icons.lock_outline, size: 18),
+            prefixIcon: const Icon(Icons.lock_outline_rounded, size: 19),
             suffixIcon: IconButton(
               icon: Icon(
                 _obscurePassword
                     ? Icons.visibility_outlined
                     : Icons.visibility_off_outlined,
-                size: 18,
+                size: 19,
               ),
               onPressed: () =>
                   setState(() => _obscurePassword = !_obscurePassword),
             ),
           ),
         ),
-        const SizedBox(height: 18),
-        FilledButton.icon(
+        const SizedBox(height: 22),
+        FilledButton(
           onPressed: _busy ? null : _handleNextStep,
-          icon: _busy
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(double.infinity, 54),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          child: _busy
               ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: Colors.white,
+                  ),
                 )
-              : const Icon(Icons.arrow_forward_rounded, size: 18),
-          label: const Text('Continue to UK Shop Details'),
+              : const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text('Continue to UK Shop Details'),
+                    SizedBox(width: 8),
+                    Icon(Icons.arrow_forward_rounded, size: 19),
+                  ],
+                ),
         ),
       ],
     );
@@ -569,35 +887,31 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text(
-              'STEP 2 OF 2 · UK SHOP',
+              'STEP 2 OF 2 · UK STOREFRONT',
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 letterSpacing: 1.2,
-                color: RayvvinColors.teal,
+                color: RayvvinColors.terracotta,
               ),
             ),
             TextButton.icon(
               onPressed: () => setState(() => _signupStep = 1),
-              icon: const Icon(Icons.arrow_back, size: 15),
-              label: const Text('Back', style: TextStyle(fontSize: 12)),
+              icon: const Icon(Icons.arrow_back_rounded, size: 15),
+              label: const Text('Back', style: TextStyle(fontSize: 12.5)),
             ),
           ],
         ),
-        const Text(
-          'Set up your UK storefront',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
         TextField(
           controller: _shopNameCtrl,
           decoration: const InputDecoration(
             labelText: 'UK Shop / Business Name *',
             hintText: 'e.g. Peckham Naija Foods',
-            prefixIcon: Icon(Icons.storefront_outlined, size: 18),
+            prefixIcon: Icon(Icons.storefront_outlined, size: 19),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         DropdownButtonFormField<String>(
           initialValue: _specialty,
           isExpanded: true,
@@ -612,7 +926,7 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
               .toList(),
           onChanged: (v) => setState(() => _specialty = v ?? _specialty),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         TextField(
           controller: _addressCtrl,
           decoration: const InputDecoration(
@@ -620,7 +934,7 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
             hintText: 'e.g. 42 Rye Lane, Peckham',
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
@@ -654,7 +968,7 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         DropdownButtonFormField<String>(
           initialValue: _hygieneRating,
           isExpanded: true,
@@ -668,10 +982,10 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
           ],
           onChanged: (v) => setState(() => _hygieneRating = v ?? '5'),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         const Text(
           'UK Fulfilment Options',
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -692,44 +1006,28 @@ class _AuthGatewayScreenState extends State<AuthGatewayScreen> {
             );
           }).toList(),
         ),
-        const SizedBox(height: 18),
-        FilledButton.icon(
+        const SizedBox(height: 22),
+        FilledButton(
           onPressed: _busy ? null : _handleCompleteSignup,
-          icon: _busy
+          style: FilledButton.styleFrom(
+            backgroundColor: RayvvinColors.terracotta,
+            minimumSize: const Size(double.infinity, 54),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          child: _busy
               ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: Colors.white,
+                  ),
                 )
-              : const Icon(Icons.verified_outlined, size: 18),
-          label: Text(_busy ? 'Provisioning Shop…' : 'Launch UK Shop & GBP Wallet'),
+              : const Text('Launch UK Shop & GBP Wallet'),
         ),
       ],
-    );
-  }
-}
-
-class _HeaderTag extends StatelessWidget {
-  const _HeaderTag({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: RayvvinColors.mintBright,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
     );
   }
 }
@@ -747,23 +1045,31 @@ class _ModeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(11),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
-          color: selected ? RayvvinColors.pine : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          color: selected
+              ? (isDark ? RayvvinColors.teal : RayvvinColors.pine)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
         ),
         child: Text(
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : RayvvinColors.lightMutedInk,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: selected
+                ? Colors.white
+                : (isDark
+                    ? RayvvinColors.darkMutedInk
+                    : RayvvinColors.lightMutedInk),
           ),
         ),
       ),

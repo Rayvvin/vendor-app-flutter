@@ -643,15 +643,29 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
         children: [
-          // Deep Obsidian Pine Hero GBP Wallet Card
+          // Deep Botanical Pine Hero GBP Wallet Card
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              color: RayvvinColors.pine,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: RayvvinColors.pineLight),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF0E3E36),
+                  RayvvinColors.pine,
+                  Color(0xFF061E1A),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: RayvvinColors.pine.withValues(alpha: 0.24),
+                  blurRadius: 24,
+                  offset: const Offset(0, 12),
+                ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -872,22 +886,69 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
           ),
           const SizedBox(height: 18),
 
-          // Segmented Toggle: GBP Ledger vs UK Payouts
-          SegmentedButton<int>(
-            segments: [
-              ButtonSegment(
-                value: 0,
-                label: Text('GBP Ledger (${_transactions.length})'),
-                icon: const Icon(Icons.receipt_long_outlined, size: 17),
-              ),
-              ButtonSegment(
-                value: 1,
-                label: Text('UK Payouts (${_payouts.length})'),
-                icon: const Icon(Icons.payments_outlined, size: 17),
-              ),
-            ],
-            selected: {_segment},
-            onSelectionChanged: (s) => setState(() => _segment = s.first),
+          // Sleek Native Pill Switcher: GBP Ledger vs UK Payouts
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? RayvvinColors.darkSurface
+                  : RayvvinColors.lightSubtle,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () => setState(() => _segment = 0),
+                    borderRadius: BorderRadius.circular(11),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: _segment == 0
+                            ? (isDark ? RayvvinColors.teal : RayvvinColors.pine)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Text(
+                        'GBP Ledger (${_transactions.length})',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _segment == 0 ? Colors.white : muted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: InkWell(
+                    onTap: () => setState(() => _segment = 1),
+                    borderRadius: BorderRadius.circular(11),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: _segment == 1
+                            ? (isDark ? RayvvinColors.teal : RayvvinColors.pine)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Text(
+                        'UK Payouts (${_payouts.length})',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _segment == 1 ? Colors.white : muted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 14),
 
